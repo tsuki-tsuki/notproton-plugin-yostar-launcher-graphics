@@ -1,15 +1,26 @@
 #ifndef NP_LAUNCHER_ROUTING_H
 #define NP_LAUNCHER_ROUTING_H
-#include <ctype.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/stat.h>
+#include <strings.h>
 
-static int np_backend_valid(const char *s, int fex) {
-    return s && (!strcmp(s,"dxmt") || !strcmp(s,"dxvk") || !strcmp(s,"wined3d") ||
-                 (!fex && !strcmp(s,"d3dmetal")));
+/* Match .../YostarGames/<name>_JP_Gamelauncher/<name>_JP_Gamelauncher.exe.
+   Equal folder/image stems avoid matching uninstallers and nested resources. */
+static int np_yostar_dxmt(const char *image,const char *backend,const char *enabled) {
+    if (!image || !backend || strcmp(backend,"d3dmetal") || !enabled || strcmp(enabled,"1")) return 0;
+    const char *name=image,*folder=NULL,*parent=NULL;
+    for(const char *p=image;*p;p++) if(*p=='/' || *p=='\\') {
+        parent=folder;folder=name;name=p+1;
+    }
+    if(!parent || !folder || !*name) return 0;
+    size_t parent_len=(size_t)(folder-parent-1), folder_len=(size_t)(name-folder-1), len=strlen(name);
+    const char suffix[]="_JP_Gamelauncher";
+    size_t tail=sizeof(suffix)-1;
+    return parent_len==11 && !strncasecmp(parent,"YostarGames",11) &&
+           folder_len>tail && len==folder_len+4 && !strcasecmp(name+folder_len,".exe") &&
+           !strncasecmp(folder+folder_len-tail,suffix,tail) && !strncasecmp(folder,name,folder_len);
 }
 
 static int np_utf16_utf8(const uint16_t *s, size_t n, char *out, size_t cap) {
@@ -32,22 +43,4 @@ static int np_utf16_utf8(const uint16_t *s, size_t n, char *out, size_t cap) {
     out[used]=0;return 1;
 }
 
-/* Resolve the current image through the prefix's actual drive mappings. Comparing
-   file identity handles symlinks and filesystem case rules without basename matches. */
-static int np_image_matches(const char *configured,const char *image,const char *prefix) {
-    if (!configured || *configured!='/' || !image || !prefix || *prefix!='/') return 0;
-    if (!strncmp(image,"\\??\\",4)) image+=4;
-    char path[PATH_MAX];int n;
-    if (!strncmp(image,"unix/",5) || !strncmp(image,"unix\\",5)) {
-        n=snprintf(path,sizeof(path),"/%s",image+5);
-    } else {
-        if (!isalpha((unsigned char)image[0]) || image[1]!=':' || (image[2]!='\\' && image[2]!='/')) return 0;
-        n=snprintf(path,sizeof(path),"%s/dosdevices/%c:%s",prefix,tolower((unsigned char)image[0]),image+2);
-    }
-    if (n<0 || n>=(int)sizeof(path)) return 0;
-    for(char *p=path;*p;p++) if (*p=='\\') *p='/';
-    struct stat a,b;
-    return !stat(configured,&a) && !stat(path,&b) && S_ISREG(a.st_mode) &&
-           a.st_dev==b.st_dev && a.st_ino==b.st_ino;
-}
 #endif

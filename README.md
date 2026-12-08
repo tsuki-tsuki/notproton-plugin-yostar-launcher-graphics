@@ -1,27 +1,73 @@
-# NotProton Launcher Graphics
+# Yostar JP Launcher Graphics
 
-Use a separate graphics backend for Compatibility → Launch Executable. The child game keeps the session's normal backend. This is a generic injected plugin, not a game-fix catalog.
+An opt-in plugin for **NotProton 1.3.0 or newer**. With a Rosetta CrossOver runner
+and **D3DMetal** selected for the game, it routes Yostar JP launcher processes
+through **DXMT**. The game keeps D3DMetal. No custom NotProton build is required.
 
-Requires NotProton's `feat/launcher-graphics-plugin` changes based on `plugin-pt3`. Those changes provide `type = graphics_backend`, `context = launch_executable`, and `NOTPROTON_LAUNCH_EXECUTABLE`. The plugin consumes `NOTPROTON_LAUNCHER_GRAPHICS` without changing `CX_GRAPHICS_BACKEND`.
+The match is case insensitive, accepts Windows or Unix path separators, and
+recognizes this path shape anywhere on a drive:
+
+```text
+.../YostarGames/*_JP_Gamelauncher/*_JP_Gamelauncher.exe
+```
+
+The folder and executable must have the same stem. This covers the installed
+Stella Sora, Blue Archive JP and Azur Promilia JP launchers and their same-image
+Electron GPU/renderer subprocesses. It excludes uninstallers, nested resource
+helpers and the game executables. Installations outside `YostarGames` do not
+match. No user-specific Steam shortcut IDs or absolute game paths are bundled.
 
 ## Build and install
 
-Run `make test build`, then `./install.sh` when ready to install. The build produces an ad-hoc signed universal ARM64/x86_64 dylib. Restart Steam, configure an `.exe` under Launch Executable, and choose Launcher Graphics Backend. Automatic is the default and applies no override. The setting is per game; there is no global toggle.
+```sh
+make test build
+./install.sh
+```
 
-The choices come from the selected runner's Graphics list. FEX excludes D3DMetal. A missing executable disables the dropdown, including when a saved override remains. Batch files are disabled: a batch script runs inside cmd.exe and does not identify a separate launcher process.
+Restart Steam. In the game's **Properties → Compatibility**, select a Rosetta
+NotProton runner and **D3DMetal**, then enable **Use DXMT for Yostar JP launchers**.
+The toggle appears with D3DMetal selected and defaults to off. The runner must
+include DXMT's x86_64 `dxgi.dll` and `d3d11.dll`; if either is missing the plugin
+leaves the backend unchanged. FEX is outside this plugin's scope; the library
+contains only x86_64 code and NotProton's architecture check rejects it there.
 
-The installer writes to `~/Library/Application Support/notproton/plugins/`. Remove `45-launcher-graphics.conf` and the `launcher-graphics` subdirectory to uninstall. `NOTPROTON_SUPPORT_DIR` can redirect installation for packaging tests.
+`make release` produces `dist/notproton-plugin-yostar-launcher-dxmt.zip`; extract
+it into `~/Library/Application Support/notproton` to install the same files.
+
+The installer replaces the previous generic launcher's descriptor at
+`plugins/45-launcher-graphics.conf` and its dylib under `plugins/launcher-graphics/`.
+The old `NOTPROTON_LAUNCHER_GRAPHICS` dropdown setting is no longer consumed;
+enable the new toggle per game. `NOTPROTON_SUPPORT_DIR` redirects installation
+for staging. Remove that descriptor and dylib directory to uninstall.
 
 ## How it works
 
-Rosetta uses dyld interposition for CrossOver's early backend lookup. FEX uses plugin-pt3's patched ntdll → npload loader, then prepends a process-local backend DLL directory before graphics imports resolve. It updates the launcher's active-backend label without altering the requested session backend. The child resolves that session backend independently.
+A standard `inject = 1` / `requires` descriptor loads the dylib through NotProton's
+released plugin system. Early dyld interposition answers CrossOver's
+`getenv("CX_GRAPHICS_BACKEND")` lookup with `dxmt` only in matching launcher
+processes. It reads the Windows image path from Wine's process parameters.
+It never changes the session's Unix or Windows backend environment, so child
+game processes independently resolve D3DMetal. Other session backends are untouched.
 
-Matching resolves the Windows image through the prefix's drive mappings and compares file identity with the configured Unix executable. Different files with the same basename do not match. Missing paths, invalid choices, absent backend directories and unsupported architectures fail closed.
+This is process-specific graphics routing, not mixed graphics backends inside
+one process. It does not patch game files or Wine files on disk.
 
-## Validation
+## Verification
 
-`make test` checks backend policy, image matching, quoted paths, symlinks and UTF-16 conversion. `tests/integration.py RUNTIME PREFIX rosetta|fex` checks actual DXGI/D3D11 DLL fingerprints in a launcher and child, including a startup D3D11 import, both routing directions, Automatic, and missing context. It requires an initialized disposable prefix under `/tmp`; FEX also requires plugin-pt3's npload.so in the prefix's Steam directory.
+`make test` checks the path policy, case and separator handling, opt-in and
+D3DMetal gates, exclusions, and UTF-16 decoding. `make build` builds and ad-hoc
+signs the Rosetta dylib.
 
-Validated during development: CrossOver 26.3.0.39832 Rosetta and Preview 27.0.0.41303 FEX, WineD3D/DXMT routing. These are DLL-loading probes, not rendering or real-game compatibility tests. DXVK, D3DMetal, 32-bit guests, helper subprocesses and forced CodeWeavers compatibility rules need further runtime coverage. A launcher that delegates its UI to another executable needs that actual executable configured; the override intentionally does not cover an entire process tree.
+```sh
+python3 tests/integration.py /path/to/notproton/runners/build/CrossOver
+```
 
-GPL-3.0-only; see LICENSE. No MacGameFix code or binaries are bundled.
+Use a **NotProton-prepared** runner; raw CrossOver executables may discard dyld
+injection variables. The integration test creates and cleans a disposable prefix,
+launches probes using each Yostar launcher path, and checks DXGI/D3D11 fingerprints
+for both startup imports and a child game. It checks disabled and nonmatching
+cases and preservation of the inherited backend environment. Logs remain in
+`build/integration-*`. DLL selection tests do not establish real-game rendering
+or launcher update compatibility.
+
+GPL-3.0-only; see LICENSE. No graphics translation binaries are bundled.
