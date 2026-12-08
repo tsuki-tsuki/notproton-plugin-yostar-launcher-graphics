@@ -1,4 +1,13 @@
-# Yostar JP Launcher Graphics
+# Yostar JP Launcher Graphics Plugin
+
+> [!IMPORTANT]
+> This replaces the earlier general **Launcher Graphics Backend** plugin with the
+> **Yostar JP Launcher Graphics Plugin**. It is now targeted at the Yostar JP
+> Windows releases of Stella Sora, Blue Archive and Azur Promilia added to Steam
+> as **non-Steam games**. The launcher backend is pinned to **DXMT**, while the
+> game uses the session's **D3DMetal** backend. The general backend dropdown and
+> separate Launch Executable integration have been removed; old dropdown settings
+> do not carry over. Enable the new per-game toggle after upgrading.
 
 An opt-in plugin for **NotProton 1.3.0 or newer**. With a Rosetta CrossOver runner
 and **D3DMetal** selected for the game, it routes Yostar JP launcher processes
@@ -24,8 +33,13 @@ make test build
 ./install.sh
 ```
 
-Restart Steam. In the game's **Properties → Compatibility**, select a Rosetta
-NotProton runner and **D3DMetal**, then enable **Use DXMT for Yostar JP launchers**.
+Add the Yostar JP **launcher executable** as a non-Steam game in Steam. Use it
+as the shortcut's main executable; no separate **Launch Executable** override
+is needed. The launcher starts the installed game normally.
+
+Restart Steam after installation. In that shortcut's **Properties → Compatibility**,
+select a Rosetta NotProton runner and **D3DMetal**, then enable
+**Use DXMT for Yostar JP launchers**.
 The toggle appears with D3DMetal selected and defaults to off. The runner must
 include DXMT's x86_64 `dxgi.dll` and `d3d11.dll`; if either is missing the plugin
 leaves the backend unchanged. FEX is outside this plugin's scope; the library
