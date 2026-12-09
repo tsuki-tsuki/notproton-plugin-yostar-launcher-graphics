@@ -85,3 +85,15 @@ cases and preservation of the inherited backend environment. Logs remain in
 or launcher update compatibility.
 
 GPL-3.0-only; see LICENSE. No graphics translation binaries are bundled.
+
+## Releases
+
+The current version is **0.1.0**, recorded in `VERSION`. Push a matching stable
+`vMAJOR.MINOR.PATCH` tag (for example, `v0.1.0`) to run the release workflow.
+It checks the tag against `VERSION`, runs `make test release`, and publishes the
+ZIP with direct commit changes plus GitHub's generated pull request notes.
+For a local notes preview, run:
+
+```sh
+python3 scripts/release-notes.py v0.1.0 --repo tsuki-tsuki/notproton-plugin-yostar-launcher-graphics --ref HEAD --output build/release-notes.md
+```
