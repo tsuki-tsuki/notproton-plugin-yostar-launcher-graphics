@@ -1,17 +1,11 @@
 # Yostar JP Launcher Graphics Plugin
 
-> [!IMPORTANT]
-> This replaces the earlier general **Launcher Graphics Backend** plugin with the
-> **Yostar JP Launcher Graphics Plugin**. It is now targeted at the Yostar JP
-> Windows releases of Stella Sora, Blue Archive and Azur Promilia added to Steam
-> as **non-Steam games**. The launcher backend is pinned to **DXMT**, while the
-> game uses the session's **D3DMetal** backend. The general backend dropdown and
-> separate Launch Executable integration have been removed; old dropdown settings
-> do not carry over. Enable the new per-game toggle after upgrading.
+An opt-in plugin for the Yostar JP Windows releases of **Stella Sora**, **Blue
+Archive** and **Azur Promilia**, added to Steam as **non-Steam games**. It pins
+the launcher graphics backend to **DXMT** while the game keeps **D3DMetal**.
 
-An opt-in plugin for **NotProton 1.3.0 or newer**. With a Rosetta CrossOver runner
-and **D3DMetal** selected for the game, it routes Yostar JP launcher processes
-through **DXMT**. The game keeps D3DMetal. No custom NotProton build is required.
+Requires **NotProton 1.3.0 or newer**, a Rosetta CrossOver runner, and **D3DMetal**
+selected for the game.
 
 The match is case insensitive, accepts Windows or Unix path separators, and
 recognizes this path shape anywhere on a drive:
@@ -48,11 +42,80 @@ contains only x86_64 code and NotProton's architecture check rejects it there.
 `make release` produces `dist/notproton-plugin-yostar-launcher-dxmt.zip`; extract
 it into `~/Library/Application Support/notproton` to install the same files.
 
-The installer replaces the previous generic launcher's descriptor at
-`plugins/45-launcher-graphics.conf` and its dylib under `plugins/launcher-graphics/`.
-The old `NOTPROTON_LAUNCHER_GRAPHICS` dropdown setting is no longer consumed;
-enable the new toggle per game. `NOTPROTON_SUPPORT_DIR` redirects installation
-for staging. Remove that descriptor and dylib directory to uninstall.
+The installer writes the descriptor to `plugins/45-launcher-graphics.conf` and
+the dylib to `plugins/launcher-graphics/` under NotProton's support directory.
+`NOTPROTON_SUPPORT_DIR` redirects installation for staging. Remove that descriptor
+and dylib directory to uninstall.
+
+## Restrict the plugin to your non-Steam shortcuts
+
+The public descriptor has no hardcoded AppID filter because non-Steam shortcut
+IDs are specific to your Steam setup. Add an `apps` entry for each of your Yostar
+JP shortcuts to show this plugin only for those targets. The launcher path match
+and D3DMetal requirement still apply; an AppID entry does not override them.
+
+### Find each shortcut's AppID
+
+1. Launch the shortcut once through NotProton so its launcher metadata exists,
+   then close it.
+2. In Finder, choose **Go → Go to Folder…** and enter:
+
+   ```text
+   ~/Library/Application Support/notproton/launchers/
+   ```
+
+3. Open the numbered folders and find the generated `.app` with your shortcut's
+   name. The number of its **containing folder** is the compatibility AppID to use.
+   For example, this illustrative path means the AppID is `2784519306`:
+
+   ```text
+   ~/Library/Application Support/notproton/launchers/2784519306/Blue Archive JP.app
+   ```
+
+4. Repeat for your Stella Sora and Azur Promilia JP shortcuts. If you already know
+   the prefix location, the numeric folder in `steamapps/compatdata/<AppID>/pfx`
+   is the same ID. You can also confirm it from the `app_id=...` line in
+   `notproton-run.log`, next to that prefix's `pfx` folder.
+
+Use the compatibility AppID, rather than the longer number in a non-Steam
+shortcut's `steam://rungameid/...` URL. Keep your existing shortcuts: recreating
+one may assign a different ID, in which case update its filter entry.
+
+### Add the AppIDs to the installed descriptor
+
+Quit Steam and open this file in a text editor:
+
+```text
+~/Library/Application Support/notproton/plugins/45-launcher-graphics.conf
+```
+
+For example, open it in TextEdit from Terminal:
+
+```sh
+open -e "$HOME/Library/Application Support/notproton/plugins/45-launcher-graphics.conf"
+```
+
+The descriptor field is named **`apps`**. Append one line per shortcut inside the
+existing `[NOTPROTON_YOSTAR_LAUNCHER_DXMT]` section, keeping all its other settings.
+The installed file currently contains one section, so these lines can go at its
+end. Do not create another copy of the section header.
+
+```ini
+# Made-up example IDs: replace every number with an AppID from your own setup.
+apps = 2784519306
+apps = 3198726405
+apps = 3679041285
+```
+
+These entries allow any of the three listed AppIDs; they do not require all three
+to be running. Save the file, restart Steam, and enable **Use DXMT for Yostar JP
+launchers** on each matching shortcut with Rosetta and D3DMetal selected.
+To remove a target from the filter, delete its `apps` line. Removing every `apps`
+line restores the default behavior with no AppID filter.
+
+This edits your installed descriptor, not the repository's template. Running the
+installer again or extracting a newer plugin ZIP over it replaces the file, so
+keep a copy of your `apps` lines and reapply them after an update.
 
 ## How it works
 
