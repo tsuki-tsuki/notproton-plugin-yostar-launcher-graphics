@@ -31,9 +31,14 @@ static const char *selected(void) {
     const char *root=environment("CX_ROOT");
     char path[PATH_MAX];
     if (!root || root[0]!='/') return NULL;
+#ifdef __arm64__
+    const char *arch="aarch64";
+#else
+    const char *arch="x86_64";
+#endif
     const char *dlls[]={"dxgi.dll","d3d11.dll"};
     for(unsigned i=0;i<2;i++) {
-        int n=snprintf(path,sizeof(path),"%s/lib/dxmt/x86_64-windows/%s",root,dlls[i]);
+        int n=snprintf(path,sizeof(path),"%s/lib/dxmt/%s-windows/%s",root,arch,dlls[i]);
         if(n<0 || (size_t)n>=sizeof(path) || access(path,R_OK)) return NULL;
     }
     return "dxmt";
@@ -54,4 +59,16 @@ static struct {const void *replacement,*original;} interpose={backend_getenv,get
 __attribute__((constructor)) static void initialize(void) {
     resolving=1;resolving=0; /* Initialize TLS before interposing loader lookups. */
     ready=1;
+#ifdef __arm64__
+    /* FEX's npload runs after cxcompatdb initialization but before the guest
+       imports DXGI/D3D11. Use the same Wine export as CrossOver's backend
+       selector to prepend DXMT for this process, leaving inherited env intact. */
+    if (selected()) {
+        void (*prepend)(const char *)=dlsym(RTLD_DEFAULT,"prepend_dll_path");
+        const char *root=environment("CX_ROOT");
+        static char path[PATH_MAX]; /* Wine retains this pointer. */
+        int n=snprintf(path,sizeof(path),"%s/lib/dxmt",root);
+        if(prepend && n>0 && (size_t)n<sizeof(path)) prepend(path);
+    }
+#endif
 }

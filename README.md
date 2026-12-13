@@ -4,8 +4,10 @@ An opt-in plugin for the Yostar JP Windows releases of **Stella Sora**, **Blue
 Archive** and **Azur Promilia**, added to Steam as **non-Steam games**. It pins
 the launcher graphics backend to **DXMT** while the game keeps **D3DMetal**.
 
-Requires **NotProton 1.3.0 or newer**, a Rosetta CrossOver runner, and **D3DMetal**
-selected for the game.
+Requires **NotProton 1.3.0 or newer**, a CrossOver runner with **D3DMetal**
+selected for the game. Both Rosetta and ARM64 FEX are supported. FEX requires
+a recent CrossOver Preview runner that supplies ARM64 D3DMetal and DXMT, plus
+NotProton’s FEX plugin loader.
 
 The match is case insensitive, accepts Windows or Unix path separators, and
 recognizes this path shape anywhere on a drive:
@@ -32,12 +34,13 @@ as the shortcut's main executable; no separate **Launch Executable** override
 is needed. The launcher starts the installed game normally.
 
 Restart Steam after installation. In that shortcut's **Properties → Compatibility**,
-select a Rosetta NotProton runner and **D3DMetal**, then enable
+select a Rosetta or supported FEX NotProton runner and **D3DMetal**, then enable
 **Use DXMT for Yostar JP launchers**.
 The toggle appears with D3DMetal selected and defaults to off. The runner must
-include DXMT's x86_64 `dxgi.dll` and `d3d11.dll`; if either is missing the plugin
-leaves the backend unchanged. FEX is outside this plugin's scope; the library
-contains only x86_64 code and NotProton's architecture check rejects it there.
+include DXMT's `dxgi.dll` and `d3d11.dll` for its native architecture
+(`x86_64-windows` on Rosetta, `aarch64-windows` on FEX); if either is missing the
+plugin leaves the backend unchanged. The plugin dylib contains both x86_64 and
+arm64 code.
 
 `make release` produces `dist/notproton-plugin-yostar-launcher-dxmt.zip`; extract
 it into `~/Library/Application Support/notproton` to install the same files.
@@ -109,7 +112,7 @@ apps = 3679041285
 
 These entries allow any of the three listed AppIDs; they do not require all three
 to be running. Save the file, restart Steam, and enable **Use DXMT for Yostar JP
-launchers** on each matching shortcut with Rosetta and D3DMetal selected.
+launchers** on each matching shortcut with a supported runner and D3DMetal selected.
 To remove a target from the filter, delete its `apps` line. Removing every `apps`
 line restores the default behavior with no AppID filter.
 
@@ -120,9 +123,13 @@ keep a copy of your `apps` lines and reapply them after an update.
 ## How it works
 
 A standard `inject = 1` / `requires` descriptor loads the dylib through NotProton's
-released plugin system. Early dyld interposition answers CrossOver's
+released plugin system. On Rosetta, early dyld interposition answers CrossOver's
 `getenv("CX_GRAPHICS_BACKEND")` lookup with `dxmt` only in matching launcher
-processes. It reads the Windows image path from Wine's process parameters.
+processes. On FEX, NotProton’s native plugin loader attaches the dylib before
+the guest imports graphics DLLs; the plugin uses Wine’s `prepend_dll_path` export
+to put DXMT first for matching launchers. If that export is unavailable, it
+leaves routing unchanged. It reads the Windows image path from Wine's process
+parameters.
 It never changes the session's Unix or Windows backend environment, so child
 game processes independently resolve D3DMetal. Other session backends are untouched.
 
@@ -133,14 +140,17 @@ one process. It does not patch game files or Wine files on disk.
 
 `make test` checks the path policy, case and separator handling, opt-in and
 D3DMetal gates, exclusions, and UTF-16 decoding. `make build` builds and ad-hoc
-signs the Rosetta dylib.
+signs the universal x86_64/arm64 dylib.
 
 ```sh
 python3 tests/integration.py /path/to/notproton/runners/build/CrossOver
 ```
 
 Use a **NotProton-prepared** runner; raw CrossOver executables may discard dyld
-injection variables. The integration test creates and cleans a disposable prefix,
+injection variables. For FEX, the test uses the installed NotProton
+`bridge/npload.so` (override its location with `NP_NPLOAD_PATH`) and the runner’s
+patched ntdll to exercise late plugin loading. It explicitly selects FEX rather
+than CrossArch. The integration test creates and cleans a disposable prefix,
 launches probes using each Yostar launcher path, and checks DXGI/D3D11 fingerprints
 for both startup imports and a child game. It checks disabled and nonmatching
 cases and preservation of the inherited backend environment. Logs remain in
@@ -151,12 +161,12 @@ GPL-3.0-only; see LICENSE. No graphics translation binaries are bundled.
 
 ## Releases
 
-The current version is **0.1.0**, recorded in `VERSION`. Push a matching stable
-`vMAJOR.MINOR.PATCH` tag (for example, `v0.1.0`) to run the release workflow.
+The current version is **0.1.1**, recorded in `VERSION`. Push a matching stable
+`vMAJOR.MINOR.PATCH` tag (for example, `v0.1.1`) to run the release workflow.
 It checks the tag against `VERSION`, runs `make test release`, and publishes the
 ZIP with direct commit changes plus GitHub's generated pull request notes.
 For a local notes preview, run:
 
 ```sh
-python3 scripts/release-notes.py v0.1.0 --repo tsuki-tsuki/notproton-plugin-yostar-launcher-graphics --ref HEAD --output build/release-notes.md
+python3 scripts/release-notes.py v0.1.1 --repo tsuki-tsuki/notproton-plugin-yostar-launcher-graphics --ref HEAD --output build/release-notes.md
 ```

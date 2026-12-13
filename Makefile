@@ -4,7 +4,7 @@ CFLAGS = -O2 -Wall -Wextra -Werror -mmacosx-version-min=11.0
 build: build/launcher-graphics.dylib
 build/launcher-graphics.dylib: launcher_graphics.c routing.h
 	@mkdir -p build
-	$(CC) $(CFLAGS) -arch x86_64 -dynamiclib launcher_graphics.c -o $@
+	$(CC) $(CFLAGS) -arch x86_64 -arch arm64 -dynamiclib launcher_graphics.c -o $@
 	codesign --force --sign - $@
 test:
 	@mkdir -p build
